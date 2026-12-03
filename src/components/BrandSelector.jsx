@@ -4,7 +4,7 @@ import { Link } from '../routing/Router';
 
 export default function BrandSelector({ activeSlug = '' }) {
   const { copy, locale } = useI18n();
-  const brands = [...velvetBrands].sort((a, b) => (a.home?.order || 0) - (b.home?.order || 0));
+  const brands = velvetBrands;
 
   return (
     <nav className="brand-selector" aria-label={copy.shop.brand}>

@@ -17,7 +17,7 @@ export default function HomePage() {
   const previewTarget = new URLSearchParams(window.location.search).get('view');
   const [introActive, setIntroActive] = useState(!previewTarget);
   const { copy } = useI18n();
-  const brands = [...velvetBrands].sort((a, b) => a.home.order - b.home.order);
+  const brands = velvetBrands;
   useHeroStageMotion('showcases', true);
 
   useEffect(() => {
