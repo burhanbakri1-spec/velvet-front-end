@@ -476,9 +476,9 @@ export function applyPlatformContent(payload, apiUrl) {
     ...category,
     home: { order: index + 1, kickerEn: category.descriptionEn, kickerAr: category.descriptionAr, palette: ['#ff7c28', '#ffcf45', '#8f281d'], scene: 'mini' },
   })));
-  // The dynamic VELVET hierarchy (Brand → Main Category → Subcategory →
-  // Products) is the canonical catalog when the payload carries brand entities.
-  // Without brands the storefront keeps its static VELVET catalog as fallback.
+  // The dynamic VELVET hierarchy is authoritative when the payload carries a
+  // brand collection. An omitted collection retains legacy static fallback;
+  // an explicit empty array must not resurrect brands hidden by the API.
   applyFilterDefinitions(payload);
   const dynamic = buildDynamicCatalog(payload, apiUrl);
   applyDynamicCatalog(dynamic?.brands || null, dynamic?.products || null);

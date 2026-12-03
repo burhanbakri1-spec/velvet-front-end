@@ -169,12 +169,31 @@ function matchStaticBrand(platformBrand) {
 }
 
 function mergePlatformBrandMedia(platformBrands = []) {
-  const tree = cloneBrandTree(STATIC_BRANDS);
-  for (const platformBrand of platformBrands) {
+  const curated = [];
+  const additional = [];
+  const seen = new Set();
+
+  for (const [index, platformBrand] of platformBrands.entries()) {
+    if (!platformBrand || platformBrand.active === false || platformBrand.isActive === false) continue;
+    const sourceSlug = String(platformBrand.slug || '').trim();
+    const key = sourceSlug.toLowerCase();
+    if (!key || seen.has(key)) continue;
+
+    const apiOrder = Number.isFinite(Number(platformBrand.home?.order))
+      ? Number(platformBrand.home.order)
+      : index + 1;
     const target = matchStaticBrand(platformBrand);
-    if (!target) continue;
-    const brand = tree.find((item) => item.slug === target.slug);
-    if (!brand) continue;
+    if (!target) {
+      seen.add(key);
+      additional.push({ brand: platformBrand, index, apiOrder });
+      continue;
+    }
+
+    if (seen.has(target.slug)) continue;
+    seen.add(key);
+    seen.add(target.slug);
+    const brand = cloneBrandTree([target])[0];
+    curated.push({ brand, index, apiOrder });
     if (platformBrand.logoUrl) brand.logoUrl = platformBrand.logoUrl;
     if (platformBrand.headerImage) brand.headerImage = platformBrand.headerImage;
     if (platformBrand.heroVideo) {
@@ -199,7 +218,13 @@ function mergePlatformBrandMedia(platformBrands = []) {
       }
     }
   }
-  return tree;
+
+  // Use API sortOrder for the resolved list (including zero), with source
+  // order as a stable tie-breaker. Curated objects keep their existing `home`
+  // presentation metadata; consumers share this resolved array order.
+  return [...curated, ...additional]
+    .sort((a, b) => a.apiOrder - b.apiOrder || a.index - b.index)
+    .map(({ brand }) => brand);
 }
 
 export function getProductTaxonomy(productId) {
@@ -235,11 +260,13 @@ const STATIC_BRANDS = hydrateTaxonomyBrands(velvetTaxonomyBrands);
 export let velvetBrands = STATIC_BRANDS;
 let dynamicCatalogMode = false;
 
-// Swap runtime products to the platform catalog when brand entities exist.
-// Storefront taxonomy/navigation stays workbook-backed; platform brand media is
-// merged onto matching taxonomy brands. Product taxonomy is applied by product_id.
+// Swap runtime products and the resolved storefront brand collection to the
+// platform catalog when its brand array is present. Curated presentation
+// metadata is retained for matching slugs; new active platform brands are
+// appended generically. A missing collection keeps the legacy static fallback,
+// while an explicit empty array remains empty (all brands may be inactive).
 export function applyDynamicCatalog(brands = null, products = null) {
-  if (!Array.isArray(brands) || brands.length === 0) {
+  if (!Array.isArray(brands)) {
     dynamicCatalogMode = false;
     velvetBrands = STATIC_BRANDS;
     velvetProducts = STATIC_PRODUCTS;

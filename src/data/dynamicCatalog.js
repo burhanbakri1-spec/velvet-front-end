@@ -133,6 +133,11 @@ function buildBrand(raw, index, apiUrl) {
     id: String(raw.id || ''),
     slug: String(raw.slug || slugify(nameEn || raw.id || `brand-${index + 1}`)),
     name: { en: nameEn, ar: nameAr },
+    // The content endpoint is authoritative for brand visibility when these
+    // flags are supplied. Preserve them through normalization so inactive
+    // records cannot be reintroduced by the static presentation fallback.
+    active: raw.active,
+    isActive: raw.isActive,
     short,
     tagline: { en: '', ar: '' },
     color: palette[0],
@@ -303,10 +308,13 @@ function buildProduct(raw, brandSlug, mainCategory, subSlug, index, apiUrl) {
   };
 }
 
-// Build the dynamic catalog tree. Returns null when the payload carries no
-// brands (the storefront then keeps the static VELVET catalog as fallback).
+// Build the dynamic catalog tree. Returns null only when the payload omits the
+// brand collection; an explicit empty array is an authoritative empty list.
 export function buildDynamicCatalog(payload, apiUrl) {
-  if (!payload || !Array.isArray(payload.brands) || payload.brands.length === 0) return null;
+  // A missing brand collection means this is a legacy payload and callers may
+  // use the static catalog. An explicit empty array is authoritative: it means
+  // the API currently has no active brands and must not restore static ones.
+  if (!payload || !Array.isArray(payload.brands)) return null;
   const rawCategories = Array.isArray(payload.categories) ? payload.categories : [];
   const rawProducts = Array.isArray(payload.products) ? payload.products : [];
 
