@@ -56,6 +56,35 @@ export function CartProvider({ children }) {
     trackPlatformEvent('add_to_cart', { productId: product.id });
   };
 
+  // Bundle lines are priced and validated by the server; the cart only keeps a
+  // display snapshot. maxStock mirrors the server-calculated available units.
+  const addBundle = (bundle, quantity = 1) => {
+    const maxStock = bundle.availableUnits == null ? null : Math.max(0, Number(bundle.availableUnits));
+    if (maxStock === 0) return;
+    const key = `bundle:${bundle.id}`;
+    setItems((current) => {
+      const existing = current.find((item) => item.key === key);
+      const cap = (value) => (maxStock == null ? value : Math.min(maxStock, value));
+      if (existing) return current.map((item) => item.key === key ? { ...item, price: bundle.price, maxStock, quantity: cap(item.quantity + quantity) } : item);
+      return [...current, {
+        key,
+        kind: 'bundle',
+        bundleId: bundle.id,
+        productId: '',
+        slug: bundle.slug,
+        href: `/bundles/${bundle.slug}`,
+        name: bundle.nameEn || bundle.name,
+        nameAr: bundle.nameAr || '',
+        image: bundle.image,
+        price: bundle.price,
+        selections: {},
+        quantity: cap(quantity),
+        variantId: '',
+        maxStock,
+      }];
+    });
+  };
+
   const removeItem = (key) => {
     const removed = items.find((item) => item.key === key);
     setItems((current) => current.filter((item) => item.key !== key));
@@ -79,7 +108,7 @@ export function CartProvider({ children }) {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  const value = useMemo(() => ({ items, addItem, updateQuantity, removeItem, clearCart, itemCount, subtotal }), [items, itemCount, subtotal]);
+  const value = useMemo(() => ({ items, addItem, addBundle, updateQuantity, removeItem, clearCart, itemCount, subtotal }), [items, itemCount, subtotal]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 

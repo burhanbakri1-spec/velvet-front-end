@@ -273,6 +273,7 @@ function CountrySelect({
 
 export default function CheckoutPage() {
   const { items, subtotal, addItem, clearCart } = useCart();
+  const idempotencyRef = useRef(null);
   const { copy, locale } = useI18n();
   const { token, customer } = useAuth();
 
@@ -500,7 +501,13 @@ export default function CheckoutPage() {
           items,
           deliveryZone: selectedZone,
         });
-        const result = await createOrder(payload, { token });
+        // One key per distinct cart payload: a retry of the same order (network
+        // failure, double submit) replays server-side instead of duplicating it.
+        const signature = JSON.stringify(payload.items);
+        if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+          idempotencyRef.current = { signature, key: window.crypto?.randomUUID?.() || `ck-${Date.now()}-${Math.random().toString(36).slice(2)}` };
+        }
+        const result = await createOrder(payload, { token, idempotencyKey: idempotencyRef.current.key });
         if (!result.ok) {
           // Failed request: the cart stays untouched.
           if (isDeliveryZoneRejected(result)) {
@@ -515,6 +522,7 @@ export default function CheckoutPage() {
         }
         order = result.order;
         orderCreated = true;
+        idempotencyRef.current = null;
         if (customer) persistOrderSnapshot(order, customer);
       }
 
@@ -715,9 +723,9 @@ export default function CheckoutPage() {
                   const variants = getCustomerFacingSelectionLabels(product, item.selections || {}, locale).join(' · ');
                   return (
                     <li className={`checkout-gallery__item ${index === 0 ? 'checkout-gallery__item--lead' : ''}`} key={item.key}>
-                      <Link className="checkout-gallery__link" to={`/products/${item.slug}`} aria-label={`${copy.products.view} ${itemName}`}><img src={item.image} alt={itemName} /></Link>
+                      <Link className="checkout-gallery__link" to={item.href || `/products/${item.slug}`} aria-label={`${copy.products.view} ${itemName}`}><img src={item.image} alt={itemName} /></Link>
                       <div className="checkout-gallery__caption">
-                        <Link to={`/products/${item.slug}`}><h3>{itemName}</h3></Link>
+                        <Link to={item.href || `/products/${item.slug}`}><h3>{itemName}</h3></Link>
                         {variants && <p className="checkout-gallery__variants">{variants}</p>}
                         <span className="checkout-gallery__meta">{item.quantity} × {formatPrice(item.price)}</span>
                       </div>

@@ -7,9 +7,10 @@ import BrandProductStrip from '../components/BrandProductStrip';
 import { useHeroStageMotion } from '../components/useHeroStageMotion';
 import { PlayButton } from '../components/Hero';
 import { useStorefrontVideo } from '../components/useStorefrontVideo';
-import PageNavigation from '../components/PageNavigation';
-import { useI18n } from '../i18n/I18nContext';
+import PageNavigation from '../components/PageNavigation';import { useI18n } from '../i18n/I18nContext';
 import { Link } from '../routing/Router';
+import { useBundleList } from '../hooks/useBundles';
+import { BundleGrid } from '../components/BundleShelf';
 
 // VELVET sub-brand page: renders like the parent VELVET homepage, but the
 // full-width showcase banners represent this brand's categories instead of
@@ -23,6 +24,9 @@ export default function BrandPage({ slug }) {
   const { copy, locale } = useI18n();
   useHeroStageMotion('showcases', true);
   const { playing, togglePlayback } = useStorefrontVideo(videoRef, { sourceKey: media.video || '' });
+  // A brand that lists bundles shows its published bundles instead of ordinary products.
+  const hasBundles = Number(brand?.bundleCount) > 0;
+  const { bundles } = useBundleList({ brandSlug: slug, enabled: hasBundles });
 
   const moveCursor = (event) => {
     if (event.pointerType !== 'mouse' || window.innerWidth <= 760 || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -87,6 +91,12 @@ export default function BrandPage({ slug }) {
             <h2 id="brand-about-heading">{brandAbout.title}</h2>
           </div>
           <p className="brand-about__description">{brandAbout.description}</p>
+        </section>
+      ) : null}
+
+      {bundles.length > 0 ? (
+        <section className="brand-bundles" id="brand-bundles" aria-label={copy.bundles.title} data-testid="brand-bundles">
+          <BundleGrid bundles={bundles} />
         </section>
       ) : null}
 

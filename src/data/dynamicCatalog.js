@@ -152,6 +152,7 @@ function buildBrand(raw, index, apiUrl) {
     palette,
     scene,
     logo: short,
+    bundleCount: finiteNumber(raw.bundleCount, 0),
     home: {
       order,
       kickerEn: short.en,
@@ -359,6 +360,9 @@ export function buildDynamicCatalog(payload, apiUrl) {
   // Outside-tree products keep their Velvet brand and skip Main/Sub.
   const products = [];
   for (const [index, rawProduct] of rawProducts.entries()) {
+    // Bundle products are catalog projections of the bundle service; they are rendered by the bundle
+    // components (own detail page, cart line and checkout), never as ordinary variant products.
+    if (rawProduct?.productType === 'bundle') continue;
     const productId = String(rawProduct.id || '');
     const taxonomy = productId ? productTaxonomyById[productId] : null;
 

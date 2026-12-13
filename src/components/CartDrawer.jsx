@@ -50,11 +50,11 @@ export default function CartDrawer({ open, onClose }) {
                 const product = getProductBySlug(item.slug);
                 return (
                   <li className="cart-drawer__item" key={item.key}>
-                    <Link className="cart-drawer__image" to={`/products/${item.slug}`} onClick={onClose}>
+                    <Link className="cart-drawer__image" to={item.href || `/products/${item.slug}`} onClick={onClose}>
                       <img src={item.image} alt={name(item, item.name)} />
                     </Link>
                     <div className="cart-drawer__info">
-                      <Link className="cart-drawer__name" to={`/products/${item.slug}`} onClick={onClose}>{name(item, item.name)}</Link>
+                      <Link className="cart-drawer__name" to={item.href || `/products/${item.slug}`} onClick={onClose}>{name(item, item.name)}</Link>
                       {Object.keys(item.selections).length > 0 && (
                         <div className="cart-drawer__variants">
                           {Object.entries(item.selections).map(([optionName, value]) => {
