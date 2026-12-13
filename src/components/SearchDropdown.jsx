@@ -6,6 +6,8 @@ import { filterProducts, getProductBySlug } from '../data/velvetCatalog';
 import { formatPrice } from '../data/currency';
 import { useCart } from '../context/CartContext';
 import { productStock } from '../data/inventory';
+import { useBundleList } from '../hooks/useBundles';
+import { bundleMatchesSearch } from '../data/bundles';
 
 const MAX_RESULTS = 8;
 
@@ -18,6 +20,10 @@ export default function SearchDropdown({ query, setQuery }) {
   const [totalMatchCount, setTotalMatchCount] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [quickAdded, setQuickAdded] = useState(null); // product.slug that was just added
+  // Eligible published bundles are searchable alongside catalog products (bundle products are never rendered twice).
+  const hasQuery = Boolean(String(query || '').trim());
+  const { bundles: allBundles } = useBundleList({ enabled: hasQuery });
+  const bundleMatches = hasQuery ? allBundles.filter((bundle) => bundleMatchesSearch(bundle, query)).slice(0, MAX_RESULTS) : [];
 
   // Live filter on every query change (stays on page while typing)
   useEffect(() => {
@@ -121,7 +127,26 @@ export default function SearchDropdown({ query, setQuery }) {
       role="listbox"
       aria-label={copy.header.searchLabel}
     >
-      {products.length === 0 ? (
+      {bundleMatches.length > 0 && (
+        <div className="search-dropdown__results" data-testid="search-bundle-results">
+          {bundleMatches.map((bundle) => (
+            <div key={`bundle-${bundle.slug}`} className="search-dropdown__result-row">
+              <button
+                type="button"
+                className="search-dropdown__result"
+                onClick={() => navigate(localizePath(`/bundles/${bundle.slug}`, locale))}
+              >
+                <img className="search-dropdown__result-image" src={bundle.image} alt="" />
+                <span className="search-dropdown__result-body">
+                  <span className="search-dropdown__result-name">{bundle.name}</span>
+                  <span className="search-dropdown__result-price">{formatPrice(bundle.price || 0)}</span>
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {products.length === 0 && bundleMatches.length > 0 ? null : products.length === 0 ? (
         <div className="search-dropdown__empty">
           <p className="search-dropdown__empty-title">
             {copy.products.noSearchResults || copy.products.emptyTitle || 'No products found.'}

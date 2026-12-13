@@ -4,6 +4,7 @@ import App from './App';
 import { bootstrapPlatformContent, platformContentConfig } from './data/platformContent';
 import { initGtm } from './analytics/gtm';
 import './styles.css';
+import './styles/bundles.css';
 
 const documentRoot = document.documentElement;
 const notebookClearance = import.meta.env.DEV

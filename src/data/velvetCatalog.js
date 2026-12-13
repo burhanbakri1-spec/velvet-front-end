@@ -193,6 +193,8 @@ function mergePlatformBrandMedia(platformBrands = []) {
     seen.add(key);
     seen.add(target.slug);
     const brand = cloneBrandTree([target])[0];
+    // Informational only: published bundles assigned to this brand. Never affects visibility.
+    brand.bundleCount = Number(platformBrand.bundleCount) || 0;
     curated.push({ brand, index, apiOrder });
     if (platformBrand.logoUrl) brand.logoUrl = platformBrand.logoUrl;
     if (platformBrand.headerImage) brand.headerImage = platformBrand.headerImage;

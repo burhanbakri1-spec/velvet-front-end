@@ -63,12 +63,16 @@ export function buildOrderPayload({ customer = {}, items = [], deliveryZone = nu
       whatsappCanonical: customer.whatsappCanonical ? String(customer.whatsappCanonical).trim() : undefined,
     },
     items: (Array.isArray(items) ? items : [])
-      .map((item) => ({
-        productId: String(item.productId ?? ''),
-        variantId: item.variantId ? String(item.variantId) : undefined,
-        quantity: Math.max(1, Number(item.quantity) || 1),
-      }))
-      .filter((item) => item.productId),
+      .map((item) => (item.bundleId
+        // Bundle lines carry only the bundle identity; the server prices them
+        // and validates every component against the shared stock ledger.
+        ? { bundleId: String(item.bundleId), quantity: Math.max(1, Number(item.quantity) || 1) }
+        : {
+          productId: String(item.productId ?? ''),
+          variantId: item.variantId ? String(item.variantId) : undefined,
+          quantity: Math.max(1, Number(item.quantity) || 1),
+        }))
+      .filter((item) => item.bundleId || item.productId),
   };
 
   const zoneId = String(
@@ -97,8 +101,9 @@ export function buildOrderPayload({ customer = {}, items = [], deliveryZone = nu
 }
 
 /** Create a real order. Guest checkout is allowed (no token). */
-export async function createOrder(payload, { token } = {}) {
-  const response = await storefrontFetch('/api/orders', { method: 'POST', body: payload, token });
+export async function createOrder(payload, { token, idempotencyKey } = {}) {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
+  const response = await storefrontFetch('/api/orders', { method: 'POST', body: payload, token, headers });
   if (!response.ok) {
     const detail = await readErrorDetail(response);
     return {

@@ -16,6 +16,8 @@ import ContactPage from './pages/ContactPage';
 import VlogsPage from './pages/VlogsPage';
 import CategoryPage from './pages/CategoryPage';
 import BrandPage from './pages/BrandPage';
+import BundlesPage from './pages/BundlesPage';
+import BundleDetailsPage from './pages/BundleDetailsPage';
 import BrandCategoryPage from './pages/BrandCategoryPage';
 import AgeBrowseIndexPage from './pages/AgeBrowseIndexPage';
 import AgeProductsPage from './pages/AgeProductsPage';
@@ -82,6 +84,11 @@ function RouteView() {
     // Keep a stable component instance so same-subcategory product switches
     // can update client-side without a full remount/reload.
     page = <ProductDetailsPage slug={slug} />;
+  }
+  else if (routePath === '/bundles') page = <BundlesPage />;
+  else if (routePath.startsWith('/bundles/')) {
+    const slug = decodeURIComponent(routePath.split('/').pop());
+    page = <BundleDetailsPage key={slug} slug={slug} />;
   }
   else if (routePath === '/cart') page = <CartPage />;
   else if (routePath === '/checkout') page = <CheckoutPage />;

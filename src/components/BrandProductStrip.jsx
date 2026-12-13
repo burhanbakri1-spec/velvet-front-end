@@ -6,6 +6,7 @@ import { selectBrandStripProducts } from '../data/brandProductStrip';
 import { getHomePriority, getShopPriority } from '../data/displayPriority';
 import { getBrand, getCategory, velvetProducts } from '../data/velvetCatalog';
 import { normalizeStripScroll, selectStripGroupCount } from '../hooks/stripScroll';
+import { useBundleList } from '../hooks/useBundles';
 import { useI18n } from '../i18n/I18nContext';
 
 const RESUME_DELAY_MS = 3200;
@@ -24,13 +25,28 @@ export default function BrandProductStrip({
   const scopedByCategory = Boolean(categorySlug);
   const scopedBySubcategory = Boolean(categorySlug && subcategorySlug);
   const priority = scopedBySubcategory ? getShopPriority(brandSlug) : scopedByCategory ? null : getHomePriority(brandSlug);
-  const products = useMemo(
+  const productList = useMemo(
     () => selectBrandStripProducts(source, brandSlug, {
       priority,
       ...(scopedByCategory ? { categorySlug, ...(subcategorySlug ? { subcategorySlug } : {}) } : {}),
     }),
     [source, brandSlug, categorySlug, subcategorySlug, scopedByCategory, priority],
   );
+  // Published bundles are brand-level: shown only on the unscoped brand strip, alongside its catalog products.
+  const hasBundles = !scopedByCategory && Number(getBrand(brandSlug)?.bundleCount) > 0;
+  const { bundles } = useBundleList({ brandSlug, enabled: hasBundles });
+  const products = useMemo(() => [
+    ...(hasBundles ? bundles : []).map((bundle) => ({
+      id: bundle.id,
+      bundleSlug: bundle.slug,
+      name: bundle.name,
+      image: bundle.image,
+      price: bundle.price,
+      originalPrice: bundle.original || null,
+      badge: bundle.savings > 0 ? bundle.savings : 0,
+    })),
+    ...productList,
+  ], [hasBundles, bundles, productList]);
   const [paused, setPaused] = useState(false);
   const resumeTimerRef = useRef(null);
 
@@ -49,18 +65,21 @@ export default function BrandProductStrip({
   const categoryName = getCategory(brandSlug, categorySlug)?.name?.[locale] || '';
   const viewAllTo = scopedByCategory
     ? `/products?brand=${encodeURIComponent(brandSlug)}&category=${encodeURIComponent(categorySlug)}${subcategorySlug ? `&subcategory=${encodeURIComponent(subcategorySlug)}` : ''}`
-    : `/products?brand=${encodeURIComponent(brandSlug)}`;
+    : hasBundles && productList.length === 0 ? '/bundles' : `/products?brand=${encodeURIComponent(brandSlug)}`;
   const sectionContext = subcategoryName || categoryName || brandName;
 
   const renderCard = (product, focusable) => {
-    const name = getProductName(product, locale);
-    const badge = getProductBadge(product, locale);
-    const images = collectProductImages(product);
+    const isBundle = Boolean(product.bundleSlug);
+    const name = isBundle ? product.name : getProductName(product, locale);
+    const badge = isBundle
+      ? (product.badge ? `${copy.bundles.save} ${formatPrice(product.badge)}` : '')
+      : getProductBadge(product, locale);
+    const images = isBundle ? [] : collectProductImages(product);
     const image = images[0] || product.image || '';
     return (
       <Link
         className="brand-strip-card"
-        to={`/products/${product.slug}`}
+        to={isBundle ? `/bundles/${product.bundleSlug}` : `/products/${product.slug}`}
         key={`${brandSlug}-${product.id}`}
         tabIndex={focusable ? undefined : -1}
       >

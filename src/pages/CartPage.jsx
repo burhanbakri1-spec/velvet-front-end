@@ -38,11 +38,11 @@ export default function CartPage() {
             const itemName = getProductName(item, locale);
             return (
               <article className="cart-item" key={item.key}>
-                <Link className="cart-item__image" to={`/products/${item.slug}`}><img src={item.image} alt={itemName} /></Link>
+                <Link className="cart-item__image" to={item.href || `/products/${item.slug}`}><img src={item.image} alt={itemName} /></Link>
                 <div className="cart-item__info">
                   <div className="cart-item__title-row">
                     <div>
-                      <Link to={`/products/${item.slug}`}><h2>{itemName}</h2></Link>
+                      <Link to={item.href || `/products/${item.slug}`}><h2>{itemName}</h2></Link>
                       {Object.keys(item.selections).length > 0 && (
                         <div className="cart-item__variants">
                           {getCustomerFacingSelectionLabels(product, item.selections, locale).map((label, idx) => (

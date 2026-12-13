@@ -3,7 +3,10 @@ import ProductCard from '../components/ProductCard';
 import ShopFilterBar from '../components/ShopFilterBar';
 import BrandSelector from '../components/BrandSelector';
 import PageNavigation from '../components/PageNavigation';
-import { filterProducts, resolvePath, sortProducts } from '../data/velvetCatalog';
+import { filterProducts, getBrand, resolvePath, sortProducts } from '../data/velvetCatalog';
+import { BundleGrid } from '../components/BundleShelf';
+import { useBundleList } from '../hooks/useBundles';
+import { bundleMatchesSearch } from '../data/bundles';
 import { getShopPriority, isExplicitCustomerSort, orderShopCatalog } from '../data/displayPriority';
 import { useI18n } from '../i18n/I18nContext';
 import { useShopGridDensity } from '../hooks/useShopGridDensity';
@@ -27,6 +30,16 @@ export default function ProductsPage() {
     return orderShopCatalog(filtered, priority.orderedIds);
   }, [state, locale]);
   const path = useMemo(() => resolvePath(state), [state]);
+  // Eligible published bundles assigned to the selected brand are part of its shop results.
+  const brandHasBundles = Boolean(state.brand) && Number(getBrand(state.brand)?.bundleCount) > 0 && !state.category;
+  // A search with no brand also looks through all eligible bundles (no duplicates: bundle products are not rendered as plain products).
+  const searchTerm = String(state.search || '').trim();
+  const searchAcrossBundles = Boolean(searchTerm) && !state.brand && !state.category;
+  const { bundles: loadedBundles } = useBundleList({ brandSlug: state.brand, enabled: brandHasBundles || searchAcrossBundles });
+  const shownBundles = useMemo(
+    () => ((brandHasBundles || searchAcrossBundles) ? loadedBundles.filter((bundle) => bundleMatchesSearch(bundle, searchTerm)) : []),
+    [brandHasBundles, searchAcrossBundles, loadedBundles, searchTerm],
+  );
   const shown = results.slice(0, limit);
   const showAllNote = results.length > shown.length;
 
@@ -49,7 +62,7 @@ export default function ProductsPage() {
 
       <ShopFilterBar
         state={state}
-        resultCount={results.length}
+        resultCount={results.length + shownBundles.length}
         onToggle={toggle}
         onSelect={select}
         onRemove={removeFilter}
@@ -62,6 +75,11 @@ export default function ProductsPage() {
       />
 
       <main className="shop-content">
+        {shownBundles.length > 0 && (
+          <section className="brand-bundles" id="shop-bundles" aria-label={copy.bundles.title} data-testid="shop-bundles">
+            <BundleGrid bundles={shownBundles} />
+          </section>
+        )}
         {results.length > 0 ? (
           <>
             <div className={`shop-products shop-products--pref-${gridCols}`} data-shop-grid-cols={gridCols}>
@@ -75,7 +93,7 @@ export default function ProductsPage() {
               </div>
             )}
           </>
-        ) : (
+        ) : shownBundles.length > 0 ? null : (
           <div className="shop-empty">
             <h3>{copy.shop.emptyTitle}</h3>
             <p>{copy.shop.emptyBody}</p>

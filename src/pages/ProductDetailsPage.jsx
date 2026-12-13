@@ -29,6 +29,8 @@ import { getProductAttributeIds } from '../data/classificationFilter';
 import { Link, localizePath, useRouter } from '../routing/Router';
 import { trackPlatformEvent } from '../analytics/platformAnalytics';
 import { useI18n } from '../i18n/I18nContext';
+import { BundleGrid } from '../components/BundleShelf';
+import { useBundleList } from '../hooks/useBundles';
 import { availableStock, selectedVariant } from '../data/inventory';
 import { isSiblingDragGesture } from '../hooks/siblingCarousel';
 import {
@@ -73,6 +75,10 @@ export default function ProductDetailsPage({ slug }) {
     () => getRelatedProducts(routeProduct, velvetProducts),
     [routeProduct],
   );
+  // Recommendations: eligible published bundles of the same brand (rendered once, in their own row).
+  const recommendedBrandSlug = routeProduct?.velvetPath?.brandId || '';
+  const { bundles: recommendedBundles } = useBundleList({ brandSlug: recommendedBrandSlug, enabled: Boolean(recommendedBrandSlug) });
+  const shownRecommendedBundles = recommendedBrandSlug ? recommendedBundles.slice(0, 4) : [];
 
   const initialSelections = useMemo(
     () => buildInitialSelections(routeProduct),
@@ -640,6 +646,16 @@ export default function ProductDetailsPage({ slug }) {
               <ProductCard key={product.id || product.slug} product={product} />
             ))}
           </div>
+        </section>
+      )}
+
+      {shownRecommendedBundles.length > 0 && (
+        <section className="product-related" aria-label={copy.bundles.title} data-product-section="recommended-bundles">
+          <div className="product-detail-section-head product-related__head">
+            <span className="store-eyebrow">{copy.detail.related}</span>
+            <h2>{copy.bundles.title}</h2>
+          </div>
+          <BundleGrid bundles={shownRecommendedBundles} />
         </section>
       )}
     </div>
