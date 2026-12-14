@@ -25,9 +25,10 @@ export default function BundleDetailsPage({ slug }) {
 
   const inCart = items.find((item) => item.key === `bundle:${bundle.id}`)?.quantity || 0;
   const atLimit = bundle.availableUnits != null && inCart >= bundle.availableUnits;
-  const canAdd = bundle.available && !atLimit;
+  const canAdd = bundle.purchasable && bundle.available && !atLimit;
 
   const handleAdd = () => {
+    if (!canAdd) return;
     addBundle(bundle, 1);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 2400);
@@ -52,13 +53,14 @@ export default function BundleDetailsPage({ slug }) {
           </div>
           <BundleAvailability bundle={bundle} />
           <button className="store-primary-button bundle-detail__add" type="button" disabled={!canAdd} onClick={handleAdd} data-testid="bundle-add">
-            {!bundle.available ? copy.bundles.soldOut : added ? copy.bundles.addedToCart : copy.bundles.add}
+            {bundle.comingSoon ? copy.bundles.comingSoon : !bundle.available ? copy.bundles.soldOut : added ? copy.bundles.addedToCart : copy.bundles.add}
           </button>
         </div>
       </div>
 
       <section className="bundle-components" aria-labelledby="bundle-components-heading">
         <h2 id="bundle-components-heading">{copy.bundles.included}</h2>
+        {bundle.items.length === 0 && <p className="bundle-components__soon" data-testid="bundle-contents-soon">{copy.bundles.contentsSoon}</p>}
         <ul>
           {bundle.items.map((component) => (
             <li key={component.id} className={component.available ? '' : 'is-out'}>

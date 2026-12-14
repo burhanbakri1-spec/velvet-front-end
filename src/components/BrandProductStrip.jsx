@@ -44,6 +44,7 @@ export default function BrandProductStrip({
       price: bundle.price,
       originalPrice: bundle.original || null,
       badge: bundle.savings > 0 ? bundle.savings : 0,
+      comingSoon: bundle.comingSoon,
     })),
     ...productList,
   ], [hasBundles, bundles, productList]);
@@ -72,7 +73,7 @@ export default function BrandProductStrip({
     const isBundle = Boolean(product.bundleSlug);
     const name = isBundle ? product.name : getProductName(product, locale);
     const badge = isBundle
-      ? (product.badge ? `${copy.bundles.save} ${formatPrice(product.badge)}` : '')
+      ? (product.comingSoon ? copy.bundles.comingSoon : product.badge ? `${copy.bundles.save} ${formatPrice(product.badge)}` : '')
       : getProductBadge(product, locale);
     const images = isBundle ? [] : collectProductImages(product);
     const image = images[0] || product.image || '';
@@ -85,7 +86,9 @@ export default function BrandProductStrip({
       >
         <span className="brand-strip-card__media">
           {badge && <span className={`brand-strip-card__badge${isFeaturedBadgeLabel(badge) ? ' is-featured' : ''}`}>{badge}</span>}
-          <img className="brand-strip-card__image" src={image} alt={name} loading="lazy" decoding="async" />
+          {image
+            ? <img className="brand-strip-card__image" src={image} alt={name} loading="lazy" decoding="async" />
+            : <span className="brand-strip-card__image bundle-image--empty" aria-hidden="true">{(name || '').slice(0, 1)}</span>}
         </span>
         <span className="brand-strip-card__name">{name}</span>
         <span className="brand-strip-card__price">
