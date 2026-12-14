@@ -136,10 +136,12 @@ export default function SearchDropdown({ query, setQuery }) {
                 className="search-dropdown__result"
                 onClick={() => navigate(localizePath(`/bundles/${bundle.slug}`, locale))}
               >
-                <img className="search-dropdown__result-image" src={bundle.image} alt="" />
+                {bundle.image
+                  ? <img className="search-dropdown__result-image" src={bundle.image} alt="" />
+                  : <span className="search-dropdown__result-image bundle-image--empty" aria-hidden="true" />}
                 <span className="search-dropdown__result-body">
                   <span className="search-dropdown__result-name">{bundle.name}</span>
-                  <span className="search-dropdown__result-price">{formatPrice(bundle.price || 0)}</span>
+                  <span className="search-dropdown__result-price">{formatPrice(bundle.price || 0)}{bundle.comingSoon ? ` · ${copy.bundles.comingSoon}` : ''}</span>
                 </span>
               </button>
             </div>

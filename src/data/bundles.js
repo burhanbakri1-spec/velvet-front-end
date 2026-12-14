@@ -53,6 +53,10 @@ export function toBundleView(raw, locale = 'en') {
   const original = Number(raw.originalPrice || raw.subtotal || 0);
   const savings = Math.max(0, Number(raw.savings ?? (original - price)) || 0);
   const availableUnits = raw.availableUnits == null ? null : Math.max(0, Number(raw.availableUnits));
+  // The server decides purchasability (saleState/purchasable). Older payloads fall back to `available`.
+  const saleState = raw.saleState || (raw.available === false ? 'sold_out' : 'available');
+  const comingSoon = saleState === 'coming_soon';
+  const purchasable = raw.purchasable !== undefined ? raw.purchasable === true : (raw.available !== false && (availableUnits == null || availableUnits > 0));
   return {
     id: raw.id || raw.bundleId,
     slug: raw.slug,
@@ -62,10 +66,14 @@ export function toBundleView(raw, locale = 'en') {
     description,
     image,
     price,
-    original: original > price ? original : 0,
-    savings,
+    // Component prices are incomplete while a bundle is coming soon: show only the approved bundle price.
+    original: !comingSoon && original > price ? original : 0,
+    savings: comingSoon ? 0 : savings,
     availableUnits,
-    available: raw.available !== false && (availableUnits == null || availableUnits > 0),
+    saleState,
+    comingSoon,
+    purchasable,
+    available: purchasable,
     brandSlug: raw.brandSlug || '',
     ribbon: locale === 'ar' ? (raw.ribbonTextAr || raw.ribbonText || '') : (raw.ribbonText || raw.ribbonTextAr || ''),
     items,

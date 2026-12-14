@@ -60,7 +60,7 @@ export function CartProvider({ children }) {
   // display snapshot. maxStock mirrors the server-calculated available units.
   const addBundle = (bundle, quantity = 1) => {
     const maxStock = bundle.availableUnits == null ? null : Math.max(0, Number(bundle.availableUnits));
-    if (maxStock === 0) return;
+    if (maxStock === 0 || bundle.purchasable === false || bundle.comingSoon) return;
     const key = `bundle:${bundle.id}`;
     setItems((current) => {
       const existing = current.find((item) => item.key === key);
