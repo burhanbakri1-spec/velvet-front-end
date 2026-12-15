@@ -324,9 +324,9 @@ test('applyGtmNoscript is idempotent and rejects unsafe ids', () => {
 
 test('applyGtmHeadSnippet injects official head bootstrap when ID is valid', () => {
   const html = '<html><head><title>t</title></head><body><div id="root"></div></body></html>';
-  const next = applyGtmHeadSnippet(html, 'GTM-NZBJHJ8D');
+  const next = applyGtmHeadSnippet(html, 'GTM-NZBJJH8D');
   assert.match(next, /googletagmanager\.com\/gtm\.js\?id='\+i/);
-  assert.match(next, /GTM-NZBJHJ8D/);
+  assert.match(next, /GTM-NZBJJH8D/);
   assert.match(next, /<!-- End Google Tag Manager -->\s*<\/head>/);
   assert.equal(buildGtmHeadSnippet(''), '');
   assert.equal(applyGtmHeadSnippet(html, ''), html);
@@ -334,10 +334,10 @@ test('applyGtmHeadSnippet injects official head bootstrap when ID is valid', () 
 
 test('applyGtmHtml injects head + noscript once for VELVET container', () => {
   const html = '<html><head></head><body><div id="root"></div></body></html>';
-  const next = applyGtmHtml(html, 'GTM-NZBJHJ8D');
-  assert.match(next, /GTM-NZBJHJ8D/);
+  const next = applyGtmHtml(html, 'GTM-NZBJJH8D');
+  assert.match(next, /GTM-NZBJJH8D/);
   assert.match(next, /googletagmanager\.com\/gtm\.js/);
-  assert.match(next, /googletagmanager\.com\/ns\.html\?id=GTM-NZBJHJ8D/);
-  const again = applyGtmHtml(next, 'GTM-NZBJHJ8D');
+  assert.match(next, /googletagmanager\.com\/ns\.html\?id=GTM-NZBJJH8D/);
+  const again = applyGtmHtml(next, 'GTM-NZBJJH8D');
   assert.equal(next, again);
 });
