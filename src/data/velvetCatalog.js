@@ -88,6 +88,10 @@ const BRAND_SHOWCASE = {
   muslim: { order: 12, kickerEn: 'Faith & fun', kickerAr: 'إيمان ومرح', palette: ['#2f7d58', '#7dcea0', '#e2f4ea'], scene: 'muslim', logo: { en: 'MUSLIM', ar: 'مسلم' } },
 };
 
+// Slugs whose banner colors are the approved BRAND_SHOWCASE palettes.
+// Dynamic resolution must not replace these.
+export const curatedBrandSlugs = new Set(Object.keys(BRAND_SHOWCASE));
+
 // ---------------------------------------------------------------------------
 // Hydrate workbook taxonomy with local presentation metadata.
 // Workbook slugs are authoritative and must not be rewritten for uniqueness.
