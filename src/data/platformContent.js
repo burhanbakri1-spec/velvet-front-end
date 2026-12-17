@@ -3,9 +3,11 @@ import { readCanonicalName } from './products.js';
 import { aboutSections, newsCategories, newsItems } from './company.js';
 import { homeCategories, productCategories, products } from './products.js';
 import { buildDynamicCatalog } from './dynamicCatalog.js';
+import { attachReadableLogoSamples } from './brandPresentationColor.js';
 import {
   applyDynamicCatalog,
   applyFilterDefinitions,
+  curatedBrandSlugs,
   getBrand,
   getBrandMedia,
   getCategory,
@@ -509,5 +511,8 @@ export async function bootstrapPlatformContent({ env = import.meta.env || {}, lo
   }
   const payload = await response.json();
   if (payload.site?.companyId !== config.companyId || payload.site?.id !== config.siteId) throw new Error('The platform returned content for a different tenant or site.');
+  // Resolve logo samples before the first paint so new brand tabs do not
+  // flash the old shared fallback and then change color.
+  await attachReadableLogoSamples(payload.brands, { skipSlugs: curatedBrandSlugs, apiUrl: config.apiUrl });
   return { enabled: true, site: applyPlatformContent(payload, config.apiUrl) };
 }

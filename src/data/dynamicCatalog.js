@@ -22,6 +22,7 @@ import { getProductBadgeFields } from './productBadge.js';
 import { artwork, readCanonicalName } from './products.js';
 import { buildProductClassificationFields } from './classificationFilter.js';
 import { productTaxonomyById } from './velvetTaxonomy.js';
+import { resolveBrandPalette } from './brandPresentationColor.js';
 
 const slugify = (value) => String(value || '')
   .trim()
@@ -112,7 +113,12 @@ function deriveShopping(product, badge, price, hasOffer) {
 
 function buildBrand(raw, index, apiUrl) {
   const h = hash(raw.slug || raw.id || `brand-${index}`);
-  const palette = PALETTES[h % PALETTES.length];
+  // Banner tabs read palette[2]. Only that slot is resolved from the brand's
+  // identity; slots 0 and 1 (accent, header chip, hero variables) keep their
+  // existing values. Approved brands never use this object: their palettes
+  // stay on the static catalog.
+  const basePalette = PALETTES[h % PALETTES.length];
+  const palette = [basePalette[0], basePalette[1], resolveBrandPalette(raw)[2]];
   const scene = SCENES[h % SCENES.length];
   const nameEn = localized(raw.name, 'en', '');
   const nameAr = localized(raw.name, 'ar', nameEn);
