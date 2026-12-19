@@ -12,6 +12,12 @@
 import { parseJsonResponse, storefrontFetch, isStorefrontApiConfigured } from './apiClient.js';
 import { getProductBySlug } from './velvetCatalog.js';
 
+function customGalleryImages(raw) {
+  return Array.isArray(raw?.galleryImages)
+    ? raw.galleryImages.map((url) => (typeof url === 'string' ? url.trim() : '')).filter(Boolean)
+    : [];
+}
+
 function component(item, locale) {
   const product = getProductBySlug(item.slug);
   const nameEn = item.productName || product?.name?.en || product?.name || '';
@@ -48,7 +54,8 @@ export function toBundleView(raw, locale = 'en') {
   const nameAr = raw.nameAr || '';
   const name = locale === 'ar' ? (nameAr || nameEn) : (nameEn || nameAr);
   const description = locale === 'ar' ? (raw.descriptionAr || raw.description || '') : (raw.description || raw.descriptionAr || '');
-  const image = raw.imageUrl || items.find((entry) => entry.image)?.image || '';
+  const galleryImages = customGalleryImages(raw);
+  const image = raw.imageUrl || galleryImages[0] || items.find((entry) => entry.image)?.image || '';
   const price = Number(raw.finalPrice ?? raw.fixedPrice ?? 0);
   const original = Number(raw.originalPrice || raw.subtotal || 0);
   const savings = Math.max(0, Number(raw.savings ?? (original - price)) || 0);
@@ -65,6 +72,7 @@ export function toBundleView(raw, locale = 'en') {
     nameAr,
     description,
     image,
+    galleryImages,
     price,
     // Component prices are incomplete while a bundle is coming soon: show only the approved bundle price.
     original: !comingSoon && original > price ? original : 0,

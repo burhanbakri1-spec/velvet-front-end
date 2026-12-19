@@ -25,7 +25,12 @@
 .bundle-stock--low { color: #a15c00; }
 
 .bundle-detail__layout { max-width: 1450px; margin: 24px auto 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+.bundle-detail__media { min-width: 0; display: grid; gap: 14px; }
 .bundle-detail__image { border-radius: 26px; overflow: hidden; aspect-ratio: 1; background: #ececE8; }
+.bundle-detail__gallery { min-width: 0; }
+.bundle-detail__gallery-title { margin: 0; font-size: 14px; font-weight: 800; }
+.bundle-detail__gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 10px; }
+.bundle-detail__gallery-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #ececE8; }
 .bundle-detail__summary h1 { margin: 12px 0 16px; font-family: Impact, 'Arial Narrow', sans-serif; font-size: clamp(36px, 4.6vw, 72px); font-weight: 900; line-height: .95; text-transform: uppercase; }
 .bundle-detail__description { color: #55555a; max-width: 560px; }
 .bundle-detail__price strong { font-size: 34px; }
