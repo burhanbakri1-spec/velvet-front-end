@@ -26,6 +26,7 @@ export default function BundleDetailsPage({ slug }) {
   const inCart = items.find((item) => item.key === `bundle:${bundle.id}`)?.quantity || 0;
   const atLimit = bundle.availableUnits != null && inCart >= bundle.availableUnits;
   const canAdd = bundle.purchasable && bundle.available && !atLimit;
+  const galleryImages = Array.isArray(bundle.galleryImages) ? bundle.galleryImages : [];
 
   const handleAdd = () => {
     if (!canAdd) return;
@@ -41,7 +42,19 @@ export default function BundleDetailsPage({ slug }) {
         breadcrumbs={[{ label: copy.meta.home, to: '/' }, { label: copy.bundles.title, to: '/bundles' }, { label: bundle.name }]}
       />
       <div className="bundle-detail__layout">
-        <BundleImage bundle={bundle} className="bundle-detail__image" />
+        <div className="bundle-detail__media">
+          <BundleImage bundle={bundle} className="bundle-detail__image" />
+          {galleryImages.length > 1 && (
+            <section className="bundle-detail__gallery" aria-labelledby="bundle-gallery-heading">
+              <h2 id="bundle-gallery-heading" className="bundle-detail__gallery-title">{copy.bundles.galleryTitle}</h2>
+              <div className="bundle-detail__gallery-grid">
+                {galleryImages.map((url, index) => (
+                  <img key={`${url}-${index}`} src={url} alt={bundle.name} loading="lazy" />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
         <div className="bundle-detail__summary">
           <span className="store-eyebrow">{copy.bundles.eyebrow}</span>
           <h1 data-testid="bundle-title">{bundle.name}</h1>
