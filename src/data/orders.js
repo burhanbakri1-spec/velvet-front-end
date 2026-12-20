@@ -6,6 +6,7 @@
  *   Body: { customer: { name, phone, email?, city, address, notes? },
  *           items: [{ productId, variantId, quantity }],
  *           deliveryZoneId?, delivery_city_key?,
+ *           provider_city_id?, provider_area_id?, quoteDigest?,
  *           analyticsSessionKey, attribution }
  *   When the company has delivery zones, deliveryZoneId (or delivery_city_key)
  *   is required; the server resolves fee/name and returns authoritative
@@ -41,7 +42,7 @@ const ORDER_SNAPSHOT_KEY = 'velvet-order-snapshots-v1';
  * Phone/WhatsApp: include structured fields for international support while
  * keeping the legacy `phone` field for backward compatibility.
  */
-export function buildOrderPayload({ customer = {}, items = [], deliveryZone = null } = {}) {
+export function buildOrderPayload({ customer = {}, items = [], deliveryZone = null, opostDelivery = null } = {}) {
   const payload = {
     customer: {
       name: String(customer.name || '').trim(),
@@ -75,21 +76,31 @@ export function buildOrderPayload({ customer = {}, items = [], deliveryZone = nu
       .filter((item) => item.bundleId || item.productId),
   };
 
-  const zoneId = String(
-    deliveryZone?.id
-      || deliveryZone?.deliveryZoneId
-      || deliveryZone?.delivery_zone_id
-      || '',
-  ).trim();
-  const cityKey = String(
-    deliveryZone?.cityKey
-      || deliveryZone?.city_key
-      || deliveryZone?.deliveryCityKey
-      || deliveryZone?.delivery_city_key
-      || '',
-  ).trim();
-  if (zoneId) payload.deliveryZoneId = zoneId;
-  if (cityKey) payload.delivery_city_key = cityKey;
+  const providerCityId = Number(opostDelivery?.providerCityId ?? opostDelivery?.provider_city_id);
+  const providerAreaId = Number(opostDelivery?.providerAreaId ?? opostDelivery?.provider_area_id);
+  const quoteDigest = String(opostDelivery?.quoteDigest || '').trim();
+  if (Number.isSafeInteger(providerCityId) && providerCityId > 0 && Number.isSafeInteger(providerAreaId) && providerAreaId > 0) {
+    payload.provider_city_id = providerCityId;
+    payload.provider_area_id = providerAreaId;
+    if (quoteDigest) payload.quoteDigest = quoteDigest;
+    payload.paymentMethod = 'Cash on delivery';
+  } else {
+    const zoneId = String(
+      deliveryZone?.id
+        || deliveryZone?.deliveryZoneId
+        || deliveryZone?.delivery_zone_id
+        || '',
+    ).trim();
+    const cityKey = String(
+      deliveryZone?.cityKey
+        || deliveryZone?.city_key
+        || deliveryZone?.deliveryCityKey
+        || deliveryZone?.delivery_city_key
+        || '',
+    ).trim();
+    if (zoneId) payload.deliveryZoneId = zoneId;
+    if (cityKey) payload.delivery_city_key = cityKey;
+  }
 
   // Same first-touch session + campaign attribution the funnel events use, so
   // the backend can join a confirmed order to its storefront visitor session.
@@ -104,16 +115,17 @@ export function buildOrderPayload({ customer = {}, items = [], deliveryZone = nu
 export async function createOrder(payload, { token, idempotencyKey } = {}) {
   const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
   const response = await storefrontFetch('/api/orders', { method: 'POST', body: payload, token, headers });
+  const body = await parseJsonResponse(response);
   if (!response.ok) {
-    const detail = await readErrorDetail(response);
     return {
       ok: false,
       status: response.status,
-      message: detail || 'Unable to place your order.',
+      message: String(body?.message || body?.error || '').trim() || 'Unable to place your order.',
+      code: body?.code || '',
+      details: body?.details || null,
     };
   }
-  const order = await parseJsonResponse(response);
-  return { ok: true, order: order || null };
+  return { ok: true, order: body || null };
 }
 
 function readSnapshots() {

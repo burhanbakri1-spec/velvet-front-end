@@ -131,7 +131,7 @@ test('checkout resolves totals from the order and builds WhatsApp after the clea
   assert.match(checkoutPage, /const \{\s*items, subtotal, addItem, clearCart \} = useCart\(\)/);
   assert.match(checkoutPage, /resolveOrderTotals\(\{/);
   assert.match(checkoutPage, /items: submittedItems/);
-  assert.match(checkoutPage, /order,\r?\n\s*fallbackDeliveryFee: selectedZone\.deliveryPrice,/);
+  assert.match(checkoutPage, /selectedZone\.deliveryPrice/);
   assert.match(checkoutPage, /subtotal: totals\.subtotal/);
   assert.match(checkoutPage, /deliveryFee: totals\.deliveryFee/);
   assert.match(checkoutPage, /finalTotal: totals\.finalTotal/);

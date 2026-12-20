@@ -1,0 +1,83 @@
+{
+  "startedAt": "2026-12-20T11:32:29.414Z",
+  "mockProvider": true,
+  "liveOpost": false,
+  "velvetRoot": "C:\\Users\\jamal2000\\Documents\\EP_Chemical\\velvet-front-end\\.worktrees\\t60-opost-recovery",
+  "platformRoot": "C:\\Users\\jamal2000\\Documents\\EP_Chemical\\eb-chemical-platform\\.worktrees\\t60-opost-auto-pricing",
+  "database": {
+    "db": "t60_pricing_staging",
+    "port": 55435
+  },
+  "steps": [
+    {
+      "name": "API contract: mode, cities, areas without prices, quote 25, disabled area, coupon quote",
+      "ok": true,
+      "ms": 120
+    },
+    {
+      "name": "Bundle catalog and details routes remain available",
+      "ok": true,
+      "ms": 1481
+    },
+    {
+      "name": "Manual checkout regression 300 + 18 = 318 after UI product add",
+      "ok": true,
+      "ms": 2221
+    },
+    {
+      "name": "Country selector, phone validation, and existing idempotency",
+      "ok": true,
+      "ms": 4472
+    },
+    {
+      "name": "EN desktop Opost: city/area, 300 + 25 = 325, persist order",
+      "ok": true,
+      "ms": 2313
+    },
+    {
+      "name": "Free delivery shows customer charge 0 and keeps carrier fee",
+      "ok": true,
+      "ms": 2443
+    },
+    {
+      "name": "Cart quantity requote after checkout",
+      "ok": true,
+      "ms": 2288
+    },
+    {
+      "name": "Provider failure and stale quote block invalid checkout",
+      "ok": true,
+      "ms": 3876
+    },
+    {
+      "name": "Variant and UI bundle checkout persist correctly",
+      "ok": true,
+      "ms": 4282
+    },
+    {
+      "name": "Coupon order uses the existing API contract without a storefront coupon field",
+      "ok": true,
+      "ms": 56
+    },
+    {
+      "name": "Arabic desktop and English/Arabic mobile remain usable",
+      "ok": true,
+      "ms": 5368
+    }
+  ],
+  "screenshots": [
+    "01-en-desktop-bundles.png",
+    "02-en-desktop-bundle-details.png",
+    "03-en-desktop-manual-318.png",
+    "04-en-desktop-opost-325.png",
+    "05-en-desktop-free-delivery.png",
+    "06-en-desktop-quote-failure.png",
+    "07-en-desktop-bundle-order.png",
+    "08-ar-desktop-checkout.png",
+    "09-en-mobile-checkout.png",
+    "10-ar-mobile-checkout.png"
+  ],
+  "assertions": 80,
+  "finishedAt": "2026-12-20T11:33:00.626Z",
+  "ok": true
+}

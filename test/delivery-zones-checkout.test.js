@@ -88,7 +88,7 @@ test('F) API load failure → no free-delivery fallback', () => {
   assert.match(checkoutPage, /zonesStatus === 'error'/);
   assert.match(checkoutPage, /deliveryAreasLoadError/);
   assert.doesNotMatch(checkoutPage, /shippingLabel:\s*'مجاني'/);
-  assert.doesNotMatch(checkoutPage, /copy\.checkout\.free/);
+  assert.match(checkoutPage, /opostQuote\.freeDelivery[\s\S]*copy\.checkout\.free/);
   assert.doesNotMatch(deliveryZonesModule, /FREE_DELIVERY|fallbackZones\s*=/);
   assert.match(deliveryZonesModule, /Never invents fallback zones/);
 });
