@@ -13,6 +13,16 @@ import {
   fetchDeliveryZones,
   isDeliveryZoneRejected,
 } from '../data/deliveryZones';
+import {
+  CHECKOUT_PAYMENT_METHOD,
+  fetchCheckoutDeliveryMode,
+  fetchOpostAreas,
+  fetchOpostCities,
+  isOpostAreaRejected,
+  isOpostQuoteStale,
+  isQuoteExpired,
+  quoteOpostCheckout,
+} from '../data/opostDelivery';
 import { resolveOrderTotals } from '../data/orderTotals';
 import { trackPlatformEvent } from '../analytics/platformAnalytics';
 import { Link } from '../routing/Router';
@@ -32,6 +42,12 @@ import {
   isValidPhone,
 } from '../utils/phoneNormalize';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
+
+function cartQuoteKey(items) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => [item.productId || '', item.variantId || '', item.bundleId || '', item.quantity].join(':'))
+    .join('|');
+}
 
 /** Searchable country calling code selector component with pinned quick-access countries. */
 function CountrySelect({
@@ -299,6 +315,16 @@ export default function CheckoutPage() {
   const [zonesError, setZonesError] = useState(null);
   const [selectedZoneId, setSelectedZoneId] = useState('');
   const [zonesReloadKey, setZonesReloadKey] = useState(0);
+  const [checkoutMode, setCheckoutMode] = useState('manual');
+  const [opostCities, setOpostCities] = useState([]);
+  const [opostAreas, setOpostAreas] = useState([]);
+  const [selectedOpostCityId, setSelectedOpostCityId] = useState('');
+  const [selectedOpostAreaId, setSelectedOpostAreaId] = useState('');
+  const [opostAreaQuery, setOpostAreaQuery] = useState('');
+  const [opostQuote, setOpostQuote] = useState(null);
+  const [opostQuoteStatus, setOpostQuoteStatus] = useState('idle'); // idle | loading | ready | error
+  const [opostQuoteError, setOpostQuoteError] = useState(null);
+  const [quoteReloadKey, setQuoteReloadKey] = useState(0);
 
   const setField = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -322,16 +348,34 @@ export default function CheckoutPage() {
     () => zones.find((zone) => zone.id === selectedZoneId) || null,
     [zones, selectedZoneId],
   );
+  const selectedOpostCity = useMemo(
+    () => opostCities.find((city) => String(city.id) === String(selectedOpostCityId)) || null,
+    [opostCities, selectedOpostCityId],
+  );
+  const selectedOpostArea = useMemo(
+    () => opostAreas.find((area) => String(area.id) === String(selectedOpostAreaId)) || null,
+    [opostAreas, selectedOpostAreaId],
+  );
+  const quoteItemsKey = cartQuoteKey(items);
 
   const previewTotals = useMemo(() => {
+    if (checkoutMode === 'opost') {
+      if (opostQuoteStatus !== 'ready' || !opostQuote) return null;
+      return computeCheckoutTotals(opostQuote.merchandiseSubtotal, opostQuote.customerDeliveryCharge);
+    }
     if (!selectedZone) return null;
     return computeCheckoutTotals(subtotal, selectedZone.deliveryPrice);
-  }, [subtotal, selectedZone]);
+  }, [checkoutMode, opostQuote, opostQuoteStatus, selectedZone, subtotal]);
 
   const loadZones = () => {
     setZonesStatus('loading');
     setZonesError(null);
     setSelectedZoneId('');
+    setSelectedOpostCityId('');
+    setSelectedOpostAreaId('');
+    setOpostAreaQuery('');
+    setOpostQuote(null);
+    setOpostQuoteStatus('idle');
     setZonesReloadKey((key) => key + 1);
   };
 
@@ -347,7 +391,8 @@ export default function CheckoutPage() {
     setZonesStatus('loading');
     setZonesError(null);
 
-    fetchDeliveryZones().then((result) => {
+    const loadManualZones = async () => {
+      const result = await fetchDeliveryZones();
       if (cancelled) return;
       if (!result.ok) {
         setZones([]);
@@ -366,19 +411,124 @@ export default function CheckoutPage() {
         setZonesStatus('ready');
         setZonesError(null);
       }
-    }).catch(() => {
+    };
+
+    fetchCheckoutDeliveryMode().then(async (modeResult) => {
       if (cancelled) return;
-      setZones([]);
-      setSelectedZoneId('');
-      setZonesStatus('error');
-      setZonesError(copy.checkout.deliveryAreasLoadError);
+      // Preserve existing Manual checkout when the platform mode contract is unavailable.
+      const mode = modeResult.ok && modeResult.checkoutMode === 'opost' ? 'opost' : 'manual';
+      setCheckoutMode(mode);
+      if (mode === 'opost') {
+        const citiesResult = await fetchOpostCities();
+        if (cancelled) return;
+        if (!citiesResult.ok) {
+          setOpostCities([]);
+          setZonesStatus('error');
+          setZonesError(copy.checkout.deliveryAreasLoadError);
+          return;
+        }
+        setOpostCities(citiesResult.cities);
+        setSelectedOpostCityId('');
+        setSelectedOpostAreaId('');
+        setOpostAreas([]);
+        setOpostQuote(null);
+        setOpostQuoteStatus('idle');
+        setZonesStatus(citiesResult.cities.length ? 'ready' : 'empty');
+        setZonesError(null);
+        return;
+      }
+      await loadManualZones();
+    }).catch(async () => {
+      if (cancelled) return;
+      setCheckoutMode('manual');
+      try {
+        await loadManualZones();
+      } catch (loadError) {
+        if (cancelled) return;
+        setZones([]);
+        setSelectedZoneId('');
+        setZonesStatus('error');
+        setZonesError(copy.checkout.deliveryAreasLoadError);
+      }
     });
 
     return () => { cancelled = true; };
   }, [zonesReloadKey, copy.checkout.deliveryAreasLoadError]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (checkoutMode !== 'opost' || !selectedOpostCityId) {
+      setOpostAreas([]);
+      return undefined;
+    }
+    fetchOpostAreas(selectedOpostCityId, opostAreaQuery).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setOpostAreas([]);
+        setError(copy.checkout.deliveryAreasLoadError);
+        return;
+      }
+      setOpostAreas(result.areas);
+    }).catch(() => {
+      if (cancelled) return;
+      setOpostAreas([]);
+    });
+    return () => { cancelled = true; };
+  }, [checkoutMode, selectedOpostCityId, opostAreaQuery, copy.checkout.deliveryAreasLoadError]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (checkoutMode !== 'opost' || !selectedOpostCityId || !selectedOpostAreaId || items.length === 0) {
+      setOpostQuote(null);
+      setOpostQuoteStatus('idle');
+      setOpostQuoteError(null);
+      return undefined;
+    }
+    setOpostQuoteStatus('loading');
+    setOpostQuoteError(null);
+    const timer = setTimeout(() => {
+      quoteOpostCheckout({
+        providerCityId: selectedOpostCityId,
+        providerAreaId: selectedOpostAreaId,
+        items,
+        paymentMethod: CHECKOUT_PAYMENT_METHOD,
+      }).then((result) => {
+        if (cancelled) return;
+        if (!result.ok || !result.quote) {
+          setOpostQuote(null);
+          setOpostQuoteStatus('error');
+          setOpostQuoteError(copy.checkout.quoteDeliveryError);
+          return;
+        }
+        setOpostQuote(result.quote);
+        setOpostQuoteStatus('ready');
+        setOpostQuoteError(null);
+      }).catch(() => {
+        if (cancelled) return;
+        setOpostQuote(null);
+        setOpostQuoteStatus('error');
+        setOpostQuoteError(copy.checkout.quoteDeliveryError);
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    checkoutMode,
+    selectedOpostCityId,
+    selectedOpostAreaId,
+    quoteItemsKey,
+    quoteReloadKey,
+    items,
+    copy.checkout.quoteDeliveryError,
+  ]);
+
+  const quoteReady = checkoutMode !== 'opost'
+    || (opostQuoteStatus === 'ready' && opostQuote?.quoteDigest && !isQuoteExpired(opostQuote));
+
   const canPlaceOrder = zonesStatus === 'ready'
-    && Boolean(selectedZone)
+    && (checkoutMode === 'opost' ? Boolean(selectedOpostCity && selectedOpostArea && quoteReady) : Boolean(selectedZone))
     && !placing
     && items.length > 0;
 
@@ -425,7 +575,20 @@ export default function CheckoutPage() {
       setError(zonesError || copy.checkout.deliveryAreasLoadError);
       return;
     }
-    if (!selectedZone) {
+    if (checkoutMode === 'opost') {
+      if (!selectedOpostCityId) {
+        setError(copy.checkout.selectDeliveryCityRequired);
+        return;
+      }
+      if (!selectedOpostAreaId) {
+        setError(copy.checkout.selectDeliveryAreaRequired);
+        return;
+      }
+      if (!quoteReady) {
+        setError(opostQuoteError || copy.checkout.quoteDeliveryError);
+        return;
+      }
+    } else if (!selectedZone) {
       setError(copy.checkout.selectDeliveryAreaRequired);
       return;
     }
@@ -485,6 +648,9 @@ export default function CheckoutPage() {
         const payload = buildOrderPayload({
           customer: {
             ...form,
+            city: checkoutMode === 'opost'
+              ? [selectedOpostCity?.name, selectedOpostArea?.name].filter(Boolean).join(' — ') || form.city
+              : form.city,
             phone: phoneData.phoneLocal,
             phoneCountryCode: phoneData.phoneCountryCode,
             phoneISO: phoneData.phoneISO,
@@ -499,20 +665,38 @@ export default function CheckoutPage() {
             whatsappLocal: whatsappData.whatsappLocal,
           },
           items,
-          deliveryZone: selectedZone,
+          deliveryZone: checkoutMode === 'manual' ? selectedZone : null,
+          opostDelivery: checkoutMode === 'opost' ? {
+            provider_city_id: Number(selectedOpostCityId),
+            provider_area_id: Number(selectedOpostAreaId),
+            quoteDigest: opostQuote?.quoteDigest,
+          } : null,
         });
-        // One key per distinct cart payload: a retry of the same order (network
-        // failure, double submit) replays server-side instead of duplicating it.
-        const signature = JSON.stringify(payload.items);
+        // One key per distinct cart + destination payload: a retry of the same
+        // order (network failure, double submit) replays server-side instead of
+        // duplicating it. Changing items or the selected destination rotates the key.
+        const signature = JSON.stringify({
+          items: payload.items,
+          deliveryZoneId: payload.deliveryZoneId || '',
+          provider_city_id: payload.provider_city_id || '',
+          provider_area_id: payload.provider_area_id || '',
+          quoteDigest: payload.quoteDigest || '',
+        });
         if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
           idempotencyRef.current = { signature, key: window.crypto?.randomUUID?.() || `ck-${Date.now()}-${Math.random().toString(36).slice(2)}` };
         }
         const result = await createOrder(payload, { token, idempotencyKey: idempotencyRef.current.key });
         if (!result.ok) {
           // Failed request: the cart stays untouched.
-          if (isDeliveryZoneRejected(result)) {
+          if (isOpostQuoteStale(result)) {
+            setError(copy.checkout.quoteStale);
+            setOpostQuote(null);
+            setOpostQuoteStatus('idle');
+            setQuoteReloadKey((key) => key + 1);
+          } else if (isDeliveryZoneRejected(result) || isOpostAreaRejected(result)) {
             setError(copy.checkout.deliveryAreaUnavailable);
             setSelectedZoneId('');
+            setSelectedOpostAreaId('');
             loadZones();
           } else {
             setError(result.message || copy.checkout.orderError);
@@ -530,7 +714,7 @@ export default function CheckoutPage() {
       // the cart is cleared — clearing the cart must never erase order data.
       const submittedItems = items;
       const submittedForm = form;
-      const serverArea = String(order?.delivery_city_name || '').trim();
+      const serverArea = String(order?.delivery_city_name || order?.provider_area_name || '').trim();
 
       // Only a successful POST /api/orders clears the cart (never before the
       // request, never on a failed request or validation error).
@@ -539,7 +723,9 @@ export default function CheckoutPage() {
       const totals = resolveOrderTotals({
         items: submittedItems,
         order,
-        fallbackDeliveryFee: selectedZone.deliveryPrice,
+        fallbackDeliveryFee: checkoutMode === 'opost'
+          ? Number(opostQuote?.customerDeliveryCharge ?? 0)
+          : selectedZone.deliveryPrice,
       });
 
       // Build phone data for WhatsApp (prefer whatsappCanonical for WhatsApp action)
@@ -560,7 +746,9 @@ export default function CheckoutPage() {
         },
         items: submittedItems,
         subtotal: totals.subtotal,
-        deliveryArea: serverArea || selectedZone.cityName,
+        deliveryArea: serverArea || (checkoutMode === 'opost'
+          ? [selectedOpostCity?.name, selectedOpostArea?.name].filter(Boolean).join(' — ')
+          : selectedZone.cityName),
         deliveryFee: totals.deliveryFee,
         finalTotal: totals.finalTotal,
         orderNumber: order?.orderNumber || order?.id || '',
@@ -593,6 +781,17 @@ export default function CheckoutPage() {
     if (zonesStatus === 'loading') return copy.checkout.loadingDeliveryAreas;
     if (zonesStatus === 'error') return copy.checkout.deliveryAreasLoadError;
     if (zonesStatus === 'empty') return copy.checkout.noDeliveryAreas;
+    if (checkoutMode === 'opost') {
+      if (!selectedOpostAreaId) return copy.checkout.selectDeliveryArea;
+      if (opostQuoteStatus === 'loading') return copy.checkout.quotingDelivery;
+      if (opostQuoteStatus === 'error') return copy.checkout.quoteDeliveryError;
+      if (opostQuoteStatus === 'ready' && opostQuote) {
+        return opostQuote.freeDelivery || opostQuote.customerDeliveryCharge === 0
+          ? copy.checkout.free
+          : formatPrice(opostQuote.customerDeliveryCharge);
+      }
+      return copy.checkout.selectDeliveryArea;
+    }
     if (!selectedZone) return copy.checkout.selectDeliveryArea;
     return formatPrice(selectedZone.deliveryPrice);
   })();
@@ -600,6 +799,10 @@ export default function CheckoutPage() {
   const totalSummaryValue = previewTotals
     ? formatPrice(previewTotals.finalTotal)
     : '—';
+
+  const displaySubtotal = checkoutMode === 'opost' && opostQuoteStatus === 'ready' && opostQuote
+    ? opostQuote.merchandiseSubtotal
+    : subtotal;
 
   // Phone + WhatsApp UI components
   const PhoneField = () => (
@@ -735,7 +938,7 @@ export default function CheckoutPage() {
                 })}
               </ul>
               <dl className="checkout-summary">
-                <div><dt>{copy.checkout.subtotal}</dt><dd>{formatPrice(subtotal)}</dd></div>
+                <div><dt>{copy.checkout.subtotal}</dt><dd data-testid="checkout-subtotal">{formatPrice(displaySubtotal)}</dd></div>
                 <div>
                   <dt>{copy.checkout.deliveryFee}</dt>
                   <dd data-testid="checkout-delivery-fee">{deliverySummaryValue}</dd>
@@ -776,8 +979,8 @@ export default function CheckoutPage() {
                   <input id="checkout-address" required value={form.address} onChange={setField('address')} placeholder={copy.checkout.addressPlaceholder} name="address" autoComplete="street-address" />
                 </div>
 
-                <div className="checkout-field checkout-field--delivery">
-                  <label htmlFor="checkout-delivery-area">{copy.checkout.deliveryArea}</label>
+                <div className="checkout-field checkout-field--delivery" data-testid="checkout-delivery-mode" data-mode={checkoutMode}>
+                  <label htmlFor={checkoutMode === 'opost' ? 'checkout-opost-city' : 'checkout-delivery-area'}>{copy.checkout.deliveryArea}</label>
                   {zonesStatus === 'loading' ? (
                     <p className="checkout-delivery-status" role="status">{copy.checkout.loadingDeliveryAreas}</p>
                   ) : null}
@@ -794,7 +997,7 @@ export default function CheckoutPage() {
                       {copy.checkout.noDeliveryAreas}
                     </p>
                   ) : null}
-                  {zonesStatus === 'ready' ? (
+                  {zonesStatus === 'ready' && checkoutMode === 'manual' ? (
                     <select
                       id="checkout-delivery-area"
                       name="deliveryZoneId"
@@ -817,6 +1020,70 @@ export default function CheckoutPage() {
                       ))}
                     </select>
                   ) : null}
+                  {zonesStatus === 'ready' && checkoutMode === 'opost' ? (
+                    <>
+                      <select
+                        id="checkout-opost-city"
+                        data-testid="checkout-opost-city"
+                        required
+                        value={selectedOpostCityId}
+                        onChange={(event) => {
+                          setSelectedOpostCityId(event.target.value);
+                          setSelectedOpostAreaId('');
+                          setOpostAreaQuery('');
+                          setOpostQuote(null);
+                          setOpostQuoteStatus('idle');
+                          setError(null);
+                        }}
+                      >
+                        <option value="">{copy.checkout.selectDeliveryCity}</option>
+                        {opostCities.map((city) => (
+                          <option key={city.id} value={String(city.id)}>{city.name}</option>
+                        ))}
+                      </select>
+                      <input
+                        data-testid="checkout-opost-area-search"
+                        disabled={!selectedOpostCityId}
+                        value={opostAreaQuery}
+                        onChange={(event) => setOpostAreaQuery(event.target.value)}
+                        placeholder={copy.checkout.searchDeliveryArea}
+                        type="search"
+                      />
+                      <select
+                        id="checkout-opost-area"
+                        data-testid="checkout-opost-area"
+                        required
+                        disabled={!selectedOpostCityId}
+                        value={selectedOpostAreaId}
+                        onChange={(event) => {
+                          setSelectedOpostAreaId(event.target.value);
+                          setError(null);
+                        }}
+                      >
+                        <option value="">{copy.checkout.selectDeliveryArea}</option>
+                        {opostAreas.map((area) => (
+                          <option key={area.id} value={String(area.id)}>{area.name}</option>
+                        ))}
+                      </select>
+                      {opostQuoteStatus === 'loading' ? (
+                        <p className="checkout-delivery-status" data-testid="checkout-opost-quote-loading" role="status">
+                          {copy.checkout.quotingDelivery}
+                        </p>
+                      ) : null}
+                      {opostQuoteStatus === 'error' ? (
+                        <p className="checkout-delivery-status checkout-delivery-status--error" data-testid="checkout-opost-quote-error" role="alert">
+                          {opostQuoteError || copy.checkout.quoteDeliveryError}
+                        </p>
+                      ) : null}
+                      {opostQuoteStatus === 'ready' && opostQuote ? (
+                        <p className="checkout-delivery-status" data-testid="checkout-opost-quote">
+                          {opostQuote.freeDelivery
+                            ? copy.checkout.free
+                            : `${copy.checkout.deliveryFee}: ${formatPrice(opostQuote.customerDeliveryCharge)}`}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
 
                 <div className="checkout-field">
@@ -831,6 +1098,7 @@ export default function CheckoutPage() {
 
               <button
                 className="store-primary-button checkout-panel__cta"
+                data-testid="checkout-place-order"
                 type="submit"
                 disabled={!canPlaceOrder}
               >
