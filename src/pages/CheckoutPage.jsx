@@ -970,10 +970,12 @@ export default function CheckoutPage() {
                   </div>
                 </div>
                 <WhatsAppField />
-                <div className="checkout-field">
-                  <label htmlFor="checkout-city">{copy.checkout.city}</label>
-                  <input id="checkout-city" required value={form.city} onChange={setField('city')} placeholder={copy.checkout.cityPlaceholder} name="city" autoComplete="address-level2" />
-                </div>
+                {checkoutMode !== 'opost' ? (
+                  <div className="checkout-field">
+                    <label htmlFor="checkout-city">{copy.checkout.city}</label>
+                    <input id="checkout-city" required value={form.city} onChange={setField('city')} placeholder={copy.checkout.cityPlaceholder} name="city" autoComplete="address-level2" />
+                  </div>
+                ) : null}
                 <div className="checkout-field">
                   <label htmlFor="checkout-address">{copy.checkout.address}</label>
                   <input id="checkout-address" required value={form.address} onChange={setField('address')} placeholder={copy.checkout.addressPlaceholder} name="address" autoComplete="street-address" />
