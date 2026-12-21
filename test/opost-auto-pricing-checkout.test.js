@@ -31,6 +31,8 @@ test('checkout loads mode and never treats a failed quote as free delivery', () 
   assert.match(checkoutPage, /quoteOpostCheckout/);
   assert.match(checkoutPage, /checkout-opost-city/);
   assert.match(checkoutPage, /checkout-opost-area/);
+  assert.match(checkoutPage, /checkoutMode !== 'opost'/);
+  assert.match(checkoutPage, /selectedOpostCity\?\.name, selectedOpostArea\?\.name/);
   assert.match(checkoutPage, /quoteDeliveryError/);
   assert.match(checkoutPage, /disabled=\{!canPlaceOrder\}/);
   assert.match(checkoutPage, /quoteReady/);
